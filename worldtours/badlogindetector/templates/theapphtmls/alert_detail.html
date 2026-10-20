@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alert #{{ alert.id }} | Lightweight SIEM</title>
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'styles/styles.css' %}">
+</head>
+<body>
+    <header class="site-header">
+        <a class="brand" href="{% url 'home' %}">Lightweight SIEM</a>
+        <nav aria-label="Main navigation">
+            <a href="{% url 'alerts' %}">Alerts</a>
+            <a href="{% url 'escalate_alert' alert.id %}">Escalate this alert</a>
+        </nav>
+    </header>
+    <main class="page-content narrow-content">
+        <div class="page-heading">
+            <p class="eyebrow">Alert details</p>
+            <h1>Alert #{{ alert.id }}</h1>
+        </div>
+        <section class="table-card">
+            <dl>
+                <dt>Host</dt>
+                <dd>{{ alert.machine }}</dd>
+                <dt>Threat</dt>
+                <dd>{{ alert.threat_description }}</dd>
+                <dt>Date</dt>
+                <dd>{{ alert.date }}</dd>
+                <dt>Process ID</dt>
+                <dd>{{ alert.pid }}</dd>
+            </dl>
+            <div class="button-row">
+                <a class="button button-primary" href="{% url 'escalate_alert' alert.id %}">Escalate to analyst</a>
+                <a class="button button-secondary" href="{% url 'alerts' %}">Back to alerts</a>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

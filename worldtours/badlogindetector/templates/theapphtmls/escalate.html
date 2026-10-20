@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Escalate incident | Lightweight SIEM</title>
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'styles/styles.css' %}">
+</head>
+<body>
+    <header class="site-header">
+        <a class="brand" href="{% url 'home' %}">Lightweight SIEM</a>
+        <nav aria-label="Main navigation">
+            <a href="{% url 'home' %}">Home</a>
+            <a href="{% url 'alerts' %}">Alerts</a>
+        </nav>
+    </header>
+    <main class="page-content narrow-content">
+        <div class="page-heading">
+            <p class="eyebrow">Administrator / analyst review</p>
+            <h1>Escalate an incident</h1>
+            <p>This records your report for review. It does not automatically block accounts or restore the system.</p>
+        </div>
+        {% if messages %}
+            {% for message in messages %}
+                <p class="success-message" role="status">{{ message }}</p>
+            {% endfor %}
+        {% endif %}
+        {% if alert %}
+            <div class="alert-summary">
+                Escalating alert #{{ alert.id }}: <strong>{{ alert.threat_description }}</strong> on {{ alert.machine }}.
+            </div>
+        {% endif %}
+        <form class="form-card" method="post">
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+            {% for field in form %}
+                <div class="form-field">
+                    {{ field.label_tag }}
+                    {{ field }}
+                    {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+                    {{ field.errors }}
+                </div>
+            {% endfor %}
+            <div class="button-row">
+                <button class="button button-primary" type="submit">Send to analyst</button>
+                <a class="button button-secondary" href="{% url 'alerts' %}">Back to alerts</a>
+            </div>
+        </form>
+    </main>
+</body>
+</html>

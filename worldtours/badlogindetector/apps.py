@@ -2,9 +2,11 @@ from django.apps import AppConfig
 from django import forms
 
 
-class AsiatoursagencyConfig(AppConfig):
+class BadLoginDetectorConfig(AppConfig):
     default_auto_field = 'django.db.models.BigAutoField'
-    name = 'asiatoursagency'
+    name = 'badlogindetector'
+    label = 'asiatoursagency'
+    verbose_name = 'Bad Login Detector'
 
 class ContactForm(forms.Form):
     name = forms.CharField(max_length=100)
