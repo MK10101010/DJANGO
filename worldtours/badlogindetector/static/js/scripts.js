@@ -5,4 +5,6 @@ document.addEventListener('DOMContentLoaded', function() {
 
     // Add an event listener for form submission
     form.addEventListener('submit', function(event) {
-        event.preventDefault(); // Prevent the default form submission 
+        event.preventDefault(); // Prevent the default form submission
+    });
+});

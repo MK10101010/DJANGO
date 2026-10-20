@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alerts | Lightweight SIEM</title>
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'styles/styles.css' %}">
+</head>
+<body>
+    <header class="site-header">
+        <a class="brand" href="{% url 'home' %}">Lightweight SIEM</a>
+        <nav aria-label="Main navigation">
+            <a href="{% url 'home' %}">Home</a>
+            <a href="{% url 'escalate_incident' %}">Escalate an incident</a>
+        </nav>
+    </header>
+    <main class="page-content">
+        <div class="page-heading">
+            <p class="eyebrow">Security operations</p>
+            <h1>Alerts</h1>
+            <p>Review alerts recorded by the system. Escalate an alert to request administrator or analyst review.</p>
+        </div>
+        <section class="table-card" aria-label="Recorded alerts">
+            <div class="table-scroll">
+                <table>
+                    <thead>
+                        <tr>
+                            <th scope="col">ID</th>
+                            <th scope="col">Host</th>
+                            <th scope="col">Threat</th>
+                            <th scope="col">Date</th>
+                            <th scope="col">PID</th>
+                            <th scope="col">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for alert in alerts %}
+                        <tr>
+                            <td>{{ alert.id }}</td>
+                            <td>{{ alert.machine }}</td>
+                            <td>{{ alert.threat_description }}</td>
+                            <td>{{ alert.date }}</td>
+                            <td>{{ alert.pid }}</td>
+                            <td class="actions">
+                                <a href="{% url 'alert_detail' alert.id %}">Details</a>
+                                <a href="{% url 'escalate_alert' alert.id %}">Escalate</a>
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="6" class="empty-state">No alerts have been recorded.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+</body>
+</html>
