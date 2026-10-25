@@ -26,6 +26,12 @@
                 <dd>{{ alert.machine }}</dd>
                 <dt>Threat</dt>
                 <dd>{{ alert.threat_description }}</dd>
+                <dt>Source</dt>
+                <dd>{{ alert.source|default:"Manual" }}</dd>
+                {% if alert.event_time %}
+                    <dt>Event time</dt>
+                    <dd>{{ alert.event_time }}</dd>
+                {% endif %}
                 <dt>Date</dt>
                 <dd>{{ alert.date }}</dd>
                 <dt>Process ID</dt>

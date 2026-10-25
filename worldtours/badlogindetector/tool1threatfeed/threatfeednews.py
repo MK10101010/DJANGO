@@ -1,72 +1,58 @@
-import json
+import csv
+import logging
+from itertools import islice
 import urllib.request
 
-# Free public threat feed (URLhaus recent malicious URLs text feed)
-FEED_URL = "https://abuse.ch"
+FEED_URL = "https://urlhaus.abuse.ch/downloads/csv_recent/"
+FEED_LIMIT = 20
+logger = logging.getLogger(__name__)
 
 
 def fetch_threat_feed():
-  print(f"[-] Fetching data from {FEED_URL}...")
-  try:
-    req = urllib.request.Request(
-        FEED_URL, headers={"User-Agent": "Python-ThreatIntel-Client"}
+    request = urllib.request.Request(
+          FEED_URL,
+          headers={"User-Agent": "LightweightSIEM URLhaus feed reader"},
     )
-    with urllib.request.urlopen(req) as response:
-      lines = response.read().decode("utf-8").splitlines()
+    with urllib.request.urlopen(request, timeout=10) as response:
+          lines = _csv_data_lines(response)
+          reader = csv.DictReader(lines)
+          entries = []
 
-    print(f"[+] Successfully fetched data. Parsing indicators...\n")
-    count = 0
-    for line in lines:
-      # Skip comment lines in URLhaus format
-      if line.startswith("#") or not line.strip():
-        continue
+          for row in islice(reader, FEED_LIMIT):
+              entry_id = row.get("id", "").strip()
+              indicator = row.get("url", "").strip()
+              if not entry_id.isdecimal() or not indicator:
+                  continue
+              entries.append(
+                  {
+                      "id": entry_id,
+                      "dateadded": row.get("dateadded", "").strip(),
+                      "url": indicator,
+                      "url_status": row.get("url_status", "").strip(),
+                      "threat": row.get("threat", "").strip(),
+                      "tags": row.get("tags", "").strip(),
+                  }
+              )
 
-      # Print first 20 active malicious entries to console
-      if count < 20:
-        print(f"[ALERT] Malicious Indicator: {line.strip()}")
-        count += 1
-      else:
-        break
-
-    print(f"\n[+] Displayed first {count} indicators from the feed.")
-
-  except Exception as e:
-    print(f"[ERROR] Failed to fetch feed: {e}")
-
-
-if __name__ == "__main__":
-  fetch_threat_feed()
+    if not entries:
+          raise ValueError("URLhaus returned no valid recent URL entries.")
+    return entries
 
 
-# For demonstration purposes, you can run this script to fetch and display the first 20 malicious indicators from the URLhaus feed.
-# Comment out this section until you fix the code.
+def _csv_data_lines(response):
+    header_found = False
+    for raw_line in response:
+          line = raw_line.decode("utf-8-sig").strip()
+          if not line:
+              continue
+          if line.startswith("#"):
+              line = line.lstrip("#").strip()
+              if not line.startswith("id,dateadded,url,"):
+                  continue
+              header_found = True
+          elif not header_found:
+              raise ValueError("URLhaus CSV is missing its expected header.")
+          yield line
 
-from badlogindetector.models import ThreatFeed
-
-def fetch_and_store_threat_feed():
-
-  qs = ThreatFeed.objects.filter(active=True).order_by('-created_at')[:20]
-  response_data = []
-  for obj in qs:
-# Serialize our django data into python dicts
-# we could use django rest framwork
-# or django ninja
-# or django model to dict
-# or pydantic 
-
-    response_data.append({
-      "indicator": obj.indicator,
-      "description": obj.description,
-      "created_at": obj.created_at.strftime("%Y-%m-%d %H:%M:%S"),
-    })
-  return response_data
-
-def fetch_and_store_threat_feed(document_id:int):
-  obj = ThreatFeed.objects.get(id=document_id, active=True)
-  response_data = {
-     "id": obj.id,
-      "indicator": obj.indicator,
-      "description": obj.description,
-      "created_at": obj.created_at.strftime("%Y-%m-%d %H:%M:%S"),
-    }
-  return response_data
+    if not header_found:
+          raise ValueError("URLhaus CSV is missing its expected header.")

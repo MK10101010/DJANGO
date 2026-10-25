@@ -16,17 +16,8 @@ Including another URLconf
 """
 from django.contrib import admin
 from django.urls import include, path
-from django.contrib import admin
 
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("", include("badlogindetector.urls")),
-]
-urlpatterns = [
-    path('admin/', admin.site.urls),
-    path('', include('badlogindetector.urls')),
-    path('home/', include('badlogindetector.urls')),
-    path('alerts/', include('badlogindetector.urls')),
-    path('login/', include('badlogindetector.urls')),
-    path('contact/', include('badlogindetector.urls')),
 ]

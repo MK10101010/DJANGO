@@ -16,10 +16,29 @@
         </nav>
     </header>
     <main class="page-content">
+        {% for message in messages %}
+            <p class="{% if message.tags == 'error' %}error-message{% else %}alert-summary{% endif %}" role="status">{{ message }}</p>
+        {% endfor %}
         <div class="page-heading">
             <p class="eyebrow">Security operations</p>
             <h1>Alerts</h1>
-            <p>Review alerts recorded by the system. Escalate an alert to request administrator or analyst review.</p>
+            <p>Review alerts recorded by the system. Sysmon refresh imports up to 20 recent events with an Image field; the threat description shows the Image's last 10 characters. Escalate an alert to request administrator or analyst review.</p>
+            {% if user.is_staff %}
+                <form action="{% url 'refresh_sysmon_alerts_from_alerts' %}" method="post">
+                    {% csrf_token %}
+                    <button class="button button-primary" type="submit">Refresh Sysmon logs (20 unique entries)</button>
+                </form>
+                <div class="button-row">
+                    <form action="{% url 'clear_sysmon_alerts' %}" method="post" onsubmit="return confirm('Clear all Sysmon events? You can restore them for 30 minutes.')">
+                        {% csrf_token %}
+                        <button class="button button-secondary" type="submit">Clear Sysmon Events</button>
+                    </form>
+                    <form action="{% url 'clear_all_alerts' %}" method="post" onsubmit="return confirm('Clear all event/threat logs? MITRE training and URLhaus data will not be affected. You can restore the logs for 30 minutes.')">
+                        {% csrf_token %}
+                        <button class="button button-secondary" type="submit">Clear All Event/Threat Logs</button>
+                    </form>
+                </div>
+            {% endif %}
         </div>
         <section class="table-card" aria-label="Recorded alerts">
             <div class="table-scroll">
@@ -28,7 +47,8 @@
                         <tr>
                             <th scope="col">ID</th>
                             <th scope="col">Host</th>
-                            <th scope="col">Threat</th>
+                            <th scope="col">Event / threat</th>
+                            <th scope="col">Source</th>
                             <th scope="col">Date</th>
                             <th scope="col">PID</th>
                             <th scope="col">Actions</th>
@@ -40,6 +60,7 @@
                             <td>{{ alert.id }}</td>
                             <td>{{ alert.machine }}</td>
                             <td>{{ alert.threat_description }}</td>
+                            <td>{{ alert.source|default:"Manual" }}</td>
                             <td>{{ alert.date }}</td>
                             <td>{{ alert.pid }}</td>
                             <td class="actions">
@@ -49,13 +70,48 @@
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="6" class="empty-state">No alerts have been recorded.</td>
+                            <td colspan="7" class="empty-state">No alerts have been recorded.</td>
                         </tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
         </section>
+        {% if user.is_staff and deleted_alerts %}
+            <section class="table-card" aria-label="Recently cleared alerts">
+                <h2>Recently cleared alerts</h2>
+                <p class="muted">These alerts can be restored for 30 minutes after they were cleared.</p>
+                <div class="table-scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">Host</th>
+                                <th scope="col">Event / threat</th>
+                                <th scope="col">Source</th>
+                                <th scope="col">Cleared at</th>
+                                <th scope="col">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for alert in deleted_alerts %}
+                            <tr>
+                                <td>{{ alert.machine }}</td>
+                                <td>{{ alert.threat_description }}</td>
+                                <td>{{ alert.source|default:"Manual" }}</td>
+                                <td>{{ alert.deleted_at }}</td>
+                                <td>
+                                    <form action="{% url 'restore_alert' alert.id %}" method="post">
+                                        {% csrf_token %}
+                                        <button class="button button-secondary" type="submit">Restore</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        {% endif %}
     </main>
 </body>
 </html>
