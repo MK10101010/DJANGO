@@ -1,0 +1,156 @@
+{% extends 'theapphtmls/base.html' %}
+
+{% block title %}Escalate incident | Lightweight SIEM{% endblock %}
+{% block body_id %}escalatePage{% endblock %}
+
+{% block content %}
+    <section class="col-12 col-lg-8 offset-lg-2 dashboard-heading">
+        <p class="eyebrow">Administrator / analyst review</p>
+        <h1>Escalate an incident</h1>
+        <p>This records your report for review. It does not automatically block accounts or restore the system.</p>
+    </section>
+
+    {% if alert %}
+        <section class="col-12 col-lg-8 offset-lg-2">
+            <div class="alert alert-info" role="status">
+                Escalating alert #{{ alert.id }}: <strong>{{ alert.threat_description }}</strong> on {{ alert.machine }}.
+            </div>
+        </section>
+    {% endif %}
+
+    <section class="col-12 col-lg-8 offset-lg-2 dashboard-panel" aria-labelledby="recent-activity-heading">
+        <div class="bg-white tm-block h-100">
+            <p class="eyebrow">Recent activity</p>
+            <h2 id="recent-activity-heading">Security activity in the last 7 days</h2>
+            <p class="muted">
+                Review the recent security history below. The same summary will be included in the analyst email.
+            </p>
+            {% if recent_activity %}
+                {% if recent_activity_count > recent_activity_limit %}
+                    <p>Showing the {{ recent_activity_limit }} most recent of {{ recent_activity_count }} events.</p>
+                {% endif %}
+                <ol class="activity-list">
+                    {% for activity in recent_activity %}
+                        <li>
+                            <time datetime="{{ activity.occurred_at|date:'c' }}">{{ activity.occurred_at|date:"Y-m-d H:i:s T" }}</time>
+                            — {{ activity.summary }}
+                        </li>
+                    {% endfor %}
+                </ol>
+            {% else %}
+                <p class="empty-state">No security activity recorded in the last 7 days.</p>
+            {% endif %}
+        </div>
+    </section>
+
+    <section class="col-12 col-lg-8 offset-lg-2 dashboard-panel" aria-labelledby="response-actions-heading">
+            <div class="bg-white tm-block h-100">
+                <p class="eyebrow">Response workflow</p>
+                <h2 id="response-actions-heading">Request a response action</h2>
+                <p class="muted">
+                    These controls only create review requests. Django does not execute firewall, process, or restart commands.
+                    A different user must approve or reject each request; approved actions still require manual execution.
+                    Endpoints are limited to hosts already recorded in alerts or telemetry.
+                </p>
+                {% if response_actions %}
+                    <div class="response-action-grid">
+                        {% for response_action in response_actions %}
+                            <article class="response-action-card">
+                                <h3>{{ response_action.title }}</h3>
+                                <form method="post" action="{% url 'queue_incident_response_action' %}">
+                                    {% csrf_token %}
+                                    {{ response_action.form.action_type }}
+                                    <input type="hidden" name="return_url" value="{{ return_url }}">
+                                    <div class="form-field">
+                                        {{ response_action.form.target_host.label_tag }}
+                                        {{ response_action.form.target_host }}
+                                        {{ response_action.form.target_host.errors }}
+                                    </div>
+                                    {% if response_action.has_value %}
+                                        <div class="form-field">
+                                            {{ response_action.form.value.label_tag }}
+                                            {{ response_action.form.value }}
+                                            {{ response_action.form.value.errors }}
+                                        </div>
+                                    {% endif %}
+                                    <button class="button button-primary" type="submit">Send for review</button>
+                                </form>
+                            </article>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="empty-state">No known endpoint hosts are available yet. Import an alert or telemetry from a host first.</p>
+                {% endif %}
+            </div>
+    </section>
+
+    <section class="col-12 col-lg-8 offset-lg-2 dashboard-panel" aria-labelledby="response-queue-heading">
+            <div class="bg-white tm-block h-100">
+                <h2 id="response-queue-heading">Response request queue</h2>
+                {% if response_requests %}
+                    <div class="table-responsive">
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th>Requested</th>
+                                    <th>Action</th>
+                                    <th>Endpoint</th>
+                                    <th>Value</th>
+                                    <th>Status</th>
+                                    <th>Review</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for response_request in response_requests %}
+                                    <tr>
+                                        <td>{{ response_request.requested_at|date:"Y-m-d H:i:s T" }}</td>
+                                        <td>{{ response_request.get_action_type_display }}</td>
+                                        <td>{{ response_request.target_host }}</td>
+                                        <td>{{ response_request.value|default:"—" }}</td>
+                                        <td>{{ response_request.get_status_display }}</td>
+                                        <td>
+                                            {% if response_request.status == 'pending' %}
+                                                {% if response_request.requested_by_id == user.id %}
+                                                    Awaiting a different user to review.
+                                                {% else %}
+                                                    <form method="post" action="{% url 'review_incident_response_action' response_request.pk %}">
+                                                        {% csrf_token %}
+                                                        <input type="hidden" name="return_url" value="{{ return_url }}">
+                                                        <button class="button button-primary" type="submit" name="decision" value="approve">Approve</button>
+                                                        <button class="button button-secondary" type="submit" name="decision" value="reject">Reject</button>
+                                                    </form>
+                                                {% endif %}
+                                            {% elif response_request.status == 'approved' %}
+                                                Manual execution required; no command was run.
+                                            {% endif %}
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="empty-state">No response requests have been submitted.</p>
+                {% endif %}
+            </div>
+    </section>
+
+    <section class="col-12 col-lg-8 offset-lg-2 dashboard-panel">
+        <form class="bg-white tm-block" method="post">
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+            {% for field in form %}
+                <div class="form-field">
+                    {{ field.label_tag }}
+                    {{ field }}
+                    {% if field.help_text %}<small>{{ field.help_text }}</small>{% endif %}
+                    {{ field.errors }}
+                </div>
+            {% endfor %}
+            <div class="button-row">
+                <button class="button button-primary" type="submit">Send to analyst</button>
+                <a class="button button-secondary" href="{% url 'alerts' %}">Back to alerts</a>
+            </div>
+        </form>
+    </section>
+{% endblock %}

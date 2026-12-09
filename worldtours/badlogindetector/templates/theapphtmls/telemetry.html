@@ -1,0 +1,314 @@
+{% extends 'theapphtmls/base.html' %}
+
+{% block title %}Telemetry | Lightweight SIEM{% endblock %}
+{% block body_id %}reportsPage{% endblock %}
+
+{% block content %}
+                <section class="col-12 dashboard-heading">
+                    <p class="eyebrow">Application and host security events</p>
+                    <h1>Telemetry</h1>
+                    <p class="muted">Last {{ telemetry.window_hours }} hours. App logins and normalized host events are shown separately.</p>
+                </section>
+                <section class="col-12 bg-white tm-block dashboard-summary" aria-label="Telemetry summary">
+            <div class="stats-grid">
+                <div class="stat-item"><span class="muted">Events received</span><strong>{{ telemetry.total_events }}</strong></div>
+                <div class="stat-item"><span class="muted">Login failures</span><strong>{{ telemetry.total_failures }}</strong></div>
+                <div class="stat-item"><span class="muted">Failure percentage</span><strong>{{ telemetry.failure_percentage }}%</strong></div>
+                <div class="stat-item"><span class="muted">Privilege events</span><strong>{{ telemetry.privilege_events }}</strong></div>
+                <div class="stat-item"><span class="muted">Windows Firewall events</span><strong>{{ telemetry.firewall_events }}</strong></div>
+                <div class="stat-item"><span class="muted">Windows Defender events</span><strong>{{ telemetry.defender_events }}</strong></div>
+            </div>
+        </section>
+        <section class="col-12 telemetry-panel telemetry-panel-wide" aria-labelledby="network-flows-heading">
+            <div class="bg-white tm-block h-100">
+                <p class="eyebrow">Network flow monitoring</p>
+                <h2 id="network-flows-heading">Data egress and anomalies</h2>
+                <p class="muted">
+                    Upload a normalized CSV with columns
+                    <code>host,timestamp,source_ip,destination_ip,bytes,direction,action</code>.
+                    An optional <code>flow_id</code> makes re-imports idempotent.
+                    Use ISO-8601 timestamps, direction values <code>egress</code>/<code>outbound</code> or
+                    <code>ingress</code>/<code>inbound</code>, and action values
+                    <code>ACCEPT</code>/<code>ALLOW</code>/<code>REJECT</code>/<code>DENY</code>.
+                    Accepted egress to public IP addresses is compared with the host's previous accepted flows;
+                    flows over three scaled median absolute deviations are flagged after five baseline samples.
+                    The project script <code>export_tcp_connections.ps1</code> can export established TCP connections
+                    to <code>network_flows.csv</code>. This connection snapshot has no per-connection byte counts
+                    (exports <code>bytes=0</code>) and infers direction from the local port, so it is not suitable
+                    for traffic-volume or egress-outlier analysis.
+                </p>
+                <form action="{% url 'export_network_flows' %}" method="post">
+                    {% csrf_token %}
+                    <button class="btn btn-primary" type="submit">Export current TCP connections</button>
+                </form>
+                <p class="muted">
+                    This runs on the server's Windows host, replaces
+                    <code>network_flows.csv</code>, and imports the latest snapshot below.
+                </p>
+                <form action="{% url 'clear_network_flows' %}" method="post"
+                      onsubmit="return confirm('Delete all network flow records from the database? Existing alerts and the CSV export will be kept.')">
+                    {% csrf_token %}
+                    <button class="button button-danger" type="submit">Clear network flow records</button>
+                </form>
+                <p class="muted">
+                    The NetworkFlow table is capped at approximately 10 MiB of serialized row data.
+                    Oldest received flows are removed as needed; indexes and SQLite storage overhead are excluded.
+                    Clearing removes database flow rows only; the CSV, generated alerts, and audit history are kept.
+                </p>
+                <form action="{% url 'ingest_network_flows' %}" method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <label for="flow-file">Network flow CSV (maximum 5 MB)</label>
+                    <input id="flow-file" name="flow_file" type="file" accept=".csv,text/csv" required>
+                    <button class="btn btn-primary" type="submit">Import network flows</button>
+                </form>
+                <div class="stats-grid" aria-label="Network flow summary">
+                    <div class="stat-item"><span class="muted">Flows received</span><strong>{{ network_flows.total_flows }}</strong></div>
+                    <div class="stat-item"><span class="muted">Accepted public egress flows</span><strong>{{ network_flows.egress_flows }}</strong></div>
+                    <div class="stat-item"><span class="muted">Public egress volume</span><strong>{{ network_flows.egress_bytes }} bytes</strong></div>
+                    <div class="stat-item"><span class="muted">Egress outliers</span><strong>{{ network_flows.anomaly_count }}</strong></div>
+                </div>
+            </div>
+        </section>
+        <section class="col-12 telemetry-panel telemetry-panel-wide" aria-labelledby="recent-flows-heading">
+            <div class="bg-white tm-block h-100">
+                <p class="eyebrow">Latest records</p>
+                <h2 id="recent-flows-heading">Recent network flows</h2>
+                {% if network_flows.recent_flows %}
+                    <div class="table-scroll">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Timestamp</th>
+                                    <th scope="col">Host</th>
+                                    <th scope="col">Source IP</th>
+                                    <th scope="col">Destination IP</th>
+                                    <th scope="col">Bytes</th>
+                                    <th scope="col">Direction</th>
+                                    <th scope="col">Action</th>
+                                    <th scope="col">Review</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for flow in network_flows.recent_flows %}
+                                    <tr>
+                                        <td>{{ flow.event_time|date:"Y-m-d H:i:s T" }}</td>
+                                        <td>{{ flow.host }}</td>
+                                        <td>{{ flow.source_ip }}</td>
+                                        <td>{{ flow.destination_ip }}</td>
+                                        <td>{{ flow.bytes_transferred }}</td>
+                                        <td>{{ flow.direction }}</td>
+                                        <td>{{ flow.action }}</td>
+                                        <td>{% if flow.is_anomalous %}Egress outlier{% else %}—{% endif %}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="empty-state">No network flow records in the last {{ network_flows.window_hours }} hours. Upload a flow CSV above to ingest records.</p>
+                {% endif %}
+            </div>
+        </section>
+        <section class="col-12 telemetry-panel telemetry-panel-wide" aria-labelledby="egress-anomalies-heading">
+            <div class="bg-white tm-block h-100">
+                <p class="eyebrow">Needs review</p>
+                <h2 id="egress-anomalies-heading">Recent anomalous egress flows</h2>
+                {% if network_flows.anomalies %}
+                    <div class="table-scroll">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Time</th>
+                                    <th scope="col">Host</th>
+                                    <th scope="col">Source IP</th>
+                                    <th scope="col">Public destination</th>
+                                    <th scope="col">Bytes transferred</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for flow in network_flows.anomalies %}
+                                    <tr>
+                                        <td>{{ flow.event_time|date:"Y-m-d H:i:s T" }}</td>
+                                        <td>{{ flow.host }}</td>
+                                        <td>{{ flow.source_ip }}</td>
+                                        <td>{{ flow.destination_ip }}</td>
+                                        <td>{{ flow.bytes_transferred }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="empty-state">No egress outliers found in this time window.</p>
+                {% endif %}
+            </div>
+        </section>
+        <section class="tm-col telemetry-panel" aria-labelledby="activity-heading">
+            <div class="bg-white tm-block h-100">
+            <p class="eyebrow">Hourly activity</p>
+            <h2 id="activity-heading">Authentication and privilege events</h2>
+            <canvas class="telemetry-chart" id="telemetry-chart" aria-label="Hourly login successes, failures, and privilege events" role="img"></canvas>
+            <div class="chart-legend" aria-hidden="true">
+                <span style="--legend-color:#16845b">Host login success</span>
+                <span style="--legend-color:#d04437">Host login failure</span>
+                <span style="--legend-color:#1570ef">App login success</span>
+                <span style="--legend-color:#b42318">App login failure</span>
+                <span style="--legend-color:#bd7200">Privilege events</span>
+                <span style="--legend-color:#7f56d9">Other monitored host events</span>
+            </div>
+            <p class="muted" id="chart-status" role="status"></p>
+            </div>
+        </section>
+        <section class="tm-col telemetry-panel" aria-labelledby="failure-rate-heading">
+            <div class="bg-white tm-block h-100">
+            <p class="eyebrow">Authentication quality</p>
+            <h2 id="failure-rate-heading">Hourly login failure rate</h2>
+            <canvas class="telemetry-chart" id="failure-rate-chart" aria-label="Hourly login failure percentage" role="img"></canvas>
+            </div>
+        </section>
+        <section class="tm-col telemetry-panel telemetry-panel-wide" aria-labelledby="hosts-heading">
+            <div class="bg-white tm-block h-100">
+            <p class="eyebrow">Reporting hosts</p>
+            <h2 id="hosts-heading">Event volume by host</h2>
+            {% if telemetry.hosts %}
+                <div class="table-scroll">
+                    <table>
+                        <thead><tr><th scope="col">Host</th><th scope="col">Events</th></tr></thead>
+                        <tbody>
+                            {% for host in telemetry.hosts %}
+                                <tr><td>{{ host.host }}</td><td>{{ host.event_count }}</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            {% else %}
+                <p class="empty-state">No Windows telemetry has been received yet.</p>
+            {% endif %}
+            </div>
+        </section>
+{% endblock %}
+
+{% block page_data %}
+    {{ telemetry|json_script:'telemetry-data' }}
+{% endblock %}
+
+{% block page_scripts %}
+    <script>
+        const telemetry = JSON.parse(document.getElementById('telemetry-data').textContent);
+        const canvas = document.getElementById('telemetry-chart');
+        const context = canvas.getContext('2d');
+        const failureCanvas = document.getElementById('failure-rate-chart');
+        const failureContext = failureCanvas.getContext('2d');
+        const series = [
+            { values: telemetry.success, color: '#16845b' },
+            { values: telemetry.failure, color: '#d04437' },
+            { values: telemetry.app_success, color: '#1570ef' },
+            { values: telemetry.app_failure, color: '#b42318' },
+            { values: telemetry.privilege, color: '#bd7200' },
+            { values: telemetry.other, color: '#7f56d9' },
+        ];
+
+        function drawChart() {
+            const ratio = window.devicePixelRatio || 1;
+            const bounds = canvas.getBoundingClientRect();
+            canvas.width = Math.max(1, Math.floor(bounds.width * ratio));
+            canvas.height = Math.max(1, Math.floor(bounds.height * ratio));
+            context.setTransform(ratio, 0, 0, ratio, 0, 0);
+            const width = bounds.width;
+            const height = bounds.height;
+            const padding = { top: 16, right: 16, bottom: 36, left: 36 };
+            const plotWidth = width - padding.left - padding.right;
+            const plotHeight = height - padding.top - padding.bottom;
+            const maxValue = Math.max(1, ...series.flatMap(item => item.values));
+            const steps = 4;
+
+            context.clearRect(0, 0, width, height);
+            context.font = '12px Arial, sans-serif';
+            context.textAlign = 'right';
+            context.textBaseline = 'middle';
+            context.strokeStyle = '#e4e7ec';
+            context.fillStyle = '#667085';
+
+            for (let step = 0; step <= steps; step += 1) {
+                const y = padding.top + plotHeight * step / steps;
+                const value = Math.round(maxValue * (steps - step) / steps);
+                context.beginPath();
+                context.moveTo(padding.left, y);
+                context.lineTo(width - padding.right, y);
+                context.stroke();
+                context.fillText(String(value), padding.left - 8, y);
+            }
+
+            series.forEach(item => {
+                context.beginPath();
+                context.lineWidth = 2;
+                context.strokeStyle = item.color;
+                item.values.forEach((value, index) => {
+                    const x = padding.left + (item.values.length <= 1 ? 0 : plotWidth * index / (item.values.length - 1));
+                    const y = padding.top + plotHeight * (1 - value / maxValue);
+                    if (index === 0) context.moveTo(x, y);
+                    else context.lineTo(x, y);
+                });
+                context.stroke();
+            });
+
+            const labelCount = Math.min(6, telemetry.labels.length);
+            context.textAlign = 'center';
+            for (let index = 0; index < labelCount; index += 1) {
+                const point = Math.round(index * (telemetry.labels.length - 1) / Math.max(1, labelCount - 1));
+                const x = padding.left + (telemetry.labels.length <= 1 ? 0 : plotWidth * point / (telemetry.labels.length - 1));
+                context.fillText(telemetry.labels[point], x, height - 12);
+            }
+
+            document.getElementById('chart-status').textContent = telemetry.total_events
+                ? `${telemetry.total_events} host and app events, including ${telemetry.total_login_attempts} login attempts, in this window.`
+                : 'No events available for this time window.';
+        }
+
+        function drawFailureRate() {
+            const ratio = window.devicePixelRatio || 1;
+            const bounds = failureCanvas.getBoundingClientRect();
+            failureCanvas.width = Math.max(1, Math.floor(bounds.width * ratio));
+            failureCanvas.height = Math.max(1, Math.floor(bounds.height * ratio));
+            failureContext.setTransform(ratio, 0, 0, ratio, 0, 0);
+            const width = bounds.width;
+            const height = bounds.height;
+            const padding = { top: 16, right: 16, bottom: 36, left: 44 };
+            const plotWidth = width - padding.left - padding.right;
+            const plotHeight = height - padding.top - padding.bottom;
+
+            failureContext.clearRect(0, 0, width, height);
+            failureContext.font = '12px Arial, sans-serif';
+            failureContext.textAlign = 'right';
+            failureContext.textBaseline = 'middle';
+            failureContext.strokeStyle = '#e4e7ec';
+            failureContext.fillStyle = '#667085';
+            for (let step = 0; step <= 4; step += 1) {
+                const y = padding.top + plotHeight * step / 4;
+                failureContext.beginPath();
+                failureContext.moveTo(padding.left, y);
+                failureContext.lineTo(width - padding.right, y);
+                failureContext.stroke();
+                failureContext.fillText(`${100 - step * 25}%`, padding.left - 8, y);
+            }
+
+            failureContext.beginPath();
+            failureContext.lineWidth = 2;
+            failureContext.strokeStyle = '#175cd3';
+            telemetry.failure_rate.forEach((value, index) => {
+                const x = padding.left + (telemetry.failure_rate.length <= 1 ? 0 : plotWidth * index / (telemetry.failure_rate.length - 1));
+                const y = padding.top + plotHeight * (1 - value / 100);
+                if (index === 0) failureContext.moveTo(x, y);
+                else failureContext.lineTo(x, y);
+            });
+            failureContext.stroke();
+        }
+
+        drawChart();
+        drawFailureRate();
+        window.addEventListener('resize', () => {
+            drawChart();
+            drawFailureRate();
+        });
+    </script>
+{% endblock %}

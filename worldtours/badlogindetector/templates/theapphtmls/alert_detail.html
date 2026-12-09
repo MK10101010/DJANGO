@@ -1,0 +1,56 @@
+{% extends 'theapphtmls/base.html' %}
+
+{% block title %}Alert #{{ alert.id }} | Lightweight SIEM{% endblock %}
+{% block body_id %}alertDetailPage{% endblock %}
+
+{% block content %}
+    <section class="col-12 col-lg-8 offset-lg-2 dashboard-heading">
+        <p class="eyebrow">Alert details</p>
+        <h1>Alert #{{ alert.id }}</h1>
+    </section>
+    <section class="col-12 col-lg-8 offset-lg-2 dashboard-panel" aria-label="Alert details">
+        <div class="bg-white tm-block h-100">
+            <p class="muted">
+                Review the process on the listed host. This page does not terminate processes or reboot computers;
+                any response must be performed manually by an authorized administrator on that host.
+            </p>
+            <dl class="dashboard-details">
+                <dt>Host</dt>
+                <dd>{{ alert.machine }}</dd>
+                <dt>Threat</dt>
+                <dd>{{ alert.threat_description }}</dd>
+                <dt>Source</dt>
+                <dd>{{ alert.source|default:"Manual" }}</dd>
+                <dt>Event Tag</dt>
+                <dd>{{ alert.event_id|default:"Not available" }}</dd>
+                {% if alert.event_details %}
+                    <dt>Event details</dt>
+                    <dd>
+                        <details>
+                            <summary>Show recorded event details</summary>
+                            <pre class="alert-event-details">{{ alert.event_details }}</pre>
+                        </details>
+                    </dd>
+                {% endif %}
+                <dt>Incident timestamp</dt>
+                <dd>
+                    {% if alert.event_time %}
+                        {{ alert.event_time|date:"Y-m-d H:i:s T" }}
+                    {% else %}
+                        {{ alert.date|date:"Y-m-d H:i:s T" }}
+                    {% endif %}
+                </dd>
+                <dt id="process-details">Process ID</dt>
+                <dd>
+                    <a href="#process-details" aria-label="Process ID {{ alert.pid }} on alert {{ alert.id }}">
+                        {{ alert.pid }}
+                    </a>
+                </dd>
+            </dl>
+            <div class="button-row">
+                <a class="button button-primary" href="{% url 'escalate_alert' alert.id %}">Escalate to analyst</a>
+                <a class="button button-secondary" href="{% url 'alerts' %}">Back to alerts</a>
+            </div>
+        </div>
+    </section>
+{% endblock %}

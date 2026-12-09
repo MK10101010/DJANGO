@@ -1,0 +1,136 @@
+LIGHTWEIGHT SIEM - SETUP AND QUICK USER GUIDE
+================================================
+
+Project layout
+--------------
+Repository root:  C:\Users\User 1\Django
+Django project:   C:\Users\User 1\Django\worldtours
+Entry point:      worldtours\manage.py
+Dependencies:     dependencies.txt
+
+The paths above match the current checkout. If you cloned the repository
+elsewhere, substitute your actual repository path in the commands and batch
+file below.
+
+Requirements
+------------
+- Windows 11
+- Python 3.14 (matching the repository Pipfile)
+- PowerShell
+- Network access to install packages; SMTP access if sending real email
+
+One-time CLI setup
+------------------
+Open PowerShell and run these commands from the repository root:
+
+    Set-Location 'C:\Users\User 1\Django'
+    py -3.14 -m venv .venv
+    & '.\.venv\Scripts\python.exe' -m pip install --upgrade pip
+    & '.\.venv\Scripts\python.exe' -m pip install -r .\dependencies.txt
+
+Create the project environment file:
+
+    Copy-Item .\worldtours\.env.example .\worldtours\.env
+    notepad .\worldtours\.env
+
+Edit worldtours\.env before using email features:
+- Set EMAIL_HOST_USER and EMAIL_HOST_PASSWORD to a valid SMTP account and
+  provider-approved app password. Do not use or commit your normal account
+  password.
+- ANALYST_EMAIL is the analyst recipient. The current default is
+  smartops10101@gmail.com.
+- DEFAULT_FROM_EMAIL controls the sender address.
+- TELEMETRY_INGEST_TOKEN is optional unless a host collector will submit events.
+- Set DJANGO_SECRET_KEY to a long, private value. To generate one after
+  installing dependencies, run from the repository root:
+
+    & '.\.venv\Scripts\python.exe' -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+
+  Copy the printed value into worldtours\.env as DJANGO_SECRET_KEY=your-value.
+  Keep .env private and out of source control.
+
+Initialize the database and create an administrator:
+
+    Set-Location 'C:\Users\User 1\Django\worldtours'
+    & '..\.venv\Scripts\python.exe' manage.py migrate
+    & '..\.venv\Scripts\python.exe' manage.py bootstrap_admin
+
+Run bootstrap_admin once in each new clone after migrations. It creates the
+username admin with a unique, randomly generated password and prints that
+password once in the terminal. Store it securely, sign in at /admin/, and
+change it at /admin/password_change/. Re-running the command preserves an
+existing admin account and does not display or reset its password. If the
+one-time password is lost, use Django's changepassword admin command locally.
+
+Run locally
+-----------
+From the worldtours directory:
+
+    & '..\.venv\Scripts\python.exe' manage.py runserver 127.0.0.1:8000
+
+Open http://127.0.0.1:8000/ in a browser. Sign in with an existing user.
+Use /admin/ with the superuser account to create or manage user accounts.
+Stop the development server with Ctrl+C in the terminal.
+
+Quick user guide
+----------------
+- Dashboard: review the SIEM overview and open Alerts, Telemetry, or Escalate
+  incident.
+- Alerts: inspect event details, refresh supported Windows/Sysmon logs, and
+  escalate an alert. Clearing hides matching alerts; restore them within
+  30 minutes. Cleared alerts are permanently removed after that window.
+- Telemetry: review host and network-flow activity. Import a normalized CSV
+  using the column names shown on the page, or export the server's current TCP
+  connection snapshot.
+- Escalate incident: submit a report to the analyst email configured by
+  ANALYST_EMAIL. The server must have working SMTP credentials and connectivity
+  for real delivery. Response-action requests are review records only; Django
+  does not execute firewall, process-termination, or restart commands. A
+  different user must review a request, and approved actions still require
+  manual execution.
+- Logged-in standard users and administrators can use the Alert, Telemetry,
+  and Escalate incident controls.
+- Administrators can add and manage accounts at /admin/. Do not use a shared,
+  hard-coded default password across clones; each clone must have its own
+  unique administrator password.
+
+Start the development server at Windows sign-in
+------------------------------------------------
+The following batch file uses the repository-local .venv created above.
+Create a file named start_lightweight_siem.bat with this content:
+
+    @echo off
+    set "REPO_ROOT=%USERPROFILE%\Django"
+    set "PROJECT_DIR=%REPO_ROOT%\worldtours"
+    set "PYTHON=%REPO_ROOT%\.venv\Scripts\python.exe"
+
+    if not exist "%PYTHON%" (
+        echo Python virtual environment not found: "%PYTHON%"
+        pause
+        exit /b 1
+    )
+
+    cd /d "%PROJECT_DIR%" || exit /b 1
+    start "Lightweight SIEM" /min "%PYTHON%" manage.py runserver 127.0.0.1:8000
+
+Press Win+R, enter shell:startup, and press Enter. Place
+start_lightweight_siem.bat in the Startup folder that opens. It will run when
+that Windows user signs in. Update REPO_ROOT if the checkout is not in
+%USERPROFILE%\Django. Do not also start a second server manually on the same
+address and port.
+
+The batch file runs as the signed-in user and starts Django's development
+server, not a production web server. The server is bound to this computer
+(127.0.0.1) and should not be exposed to the internet. Windows event-log
+collection may require elevated permissions; the Startup-folder batch does
+not elevate itself.
+
+Security and operational notes
+------------------------------
+- This project uses SQLite by default; its database is worldtours\db.sqlite3.
+- Keep DEBUG enabled only for local development. Do not deploy Django's
+  development server or this DEBUG configuration to production.
+- Protect .env and dependencies containing private configuration; never put
+  SMTP passwords or Django secret keys in source control.
+- Real email delivery depends on valid SMTP credentials, provider policy, and
+  network access. Local tests do not send real email.

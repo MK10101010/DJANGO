@@ -1,0 +1,39 @@
+{% extends 'theapphtmls/base.html' %}
+{% load static %}
+
+{% block title %}Welcome | Lightweight SIEM{% endblock %}
+{% block body_id %}welcomePage{% endblock %}
+
+{% block content %}
+    <section class="col-12 dashboard-heading">
+        <p class="eyebrow">Security operations</p>
+        <h1>Welcome to your Lightweight SIEM/SOAR solution</h1>
+        <p>This platform makes it easier to review security events, understand threats, and coordinate incident response.</p>
+        {% if not user.is_authenticated %}
+            <div class="button-row">
+                <a class="button button-primary" href="{% url 'login' %}">Continue to login</a>
+            </div>
+        {% endif %}
+        <img class="dashboard-logo" src="{% static 'images/logo.jpg' %}" alt="Lightweight SIEM logo">
+    </section>
+
+    {% if user.is_authenticated %}
+        <section class="col-12 dashboard-panel" aria-labelledby="activity-heading">
+            <div class="bg-white tm-block h-100">
+                <p class="eyebrow">Since your last visit</p>
+                <h2 id="activity-heading">New security activity</h2>
+                {% if new_activity_count %}
+                    <p>{{ new_activity_count }} change(s) since your last visit.</p>
+                    <ul class="activity-list">
+                        {% for activity in new_activity %}
+                            <li>{{ activity.occurred_at|date:"Y-m-d H:i:s T" }} — {{ activity.summary }}</li>
+                        {% endfor %}
+                    </ul>
+                    <a class="button button-primary" href="{% url 'escalate_incident' %}">Review and escalate</a>
+                {% else %}
+                    <p class="empty-state">No new security activity since your last visit.</p>
+                {% endif %}
+            </div>
+        </section>
+    {% endif %}
+{% endblock %}

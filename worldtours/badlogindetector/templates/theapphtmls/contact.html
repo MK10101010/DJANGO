@@ -1,0 +1,14 @@
+{% extends 'theapphtmls/base.html' %}
+{% load static %}
+
+{% block title %}Lightweight SIEM | Contact{% endblock %}
+{% block body_id %}contactPage{% endblock %}
+
+{% block content %}
+    <section class="col-12 dashboard-heading">
+        <p class="eyebrow">Security operations</p>
+        <h1>Welcome to your Lightweight SIEM/SOAR solution</h1>
+        <p>This platform makes it easier to review security events, understand threats, and coordinate incident response.</p>
+        <img class="dashboard-logo" src="{% static 'images/logo.jpg' %}" alt="Lightweight SIEM logo">
+    </section>
+{% endblock %}

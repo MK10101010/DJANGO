@@ -1,0 +1,10 @@
+{% load static %}
+<form id="idle-session-csrf" hidden>{% csrf_token %}</form>
+<div
+    id="idle-session-config"
+    data-timeout-ms="1800000"
+    data-heartbeat-url="{% url 'session_activity' %}"
+    data-logout-url="{% url 'logout' %}"
+    data-login-url="{% url 'login' %}">
+</div>
+<script src="{% static 'js/idle-session.js' %}" defer></script>
