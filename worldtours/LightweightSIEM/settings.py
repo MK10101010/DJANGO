@@ -14,15 +14,46 @@ import os
 
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# Read project-local configuration before defining settings; deployment environment
+# variables still take precedence over values in the .env file.
+load_dotenv(BASE_DIR / '.env')
+
+# SMTP settings are shared by all email sends and come from environment or .env.
+smtp_host = os.environ.get('EMAIL_HOST', 'smtp.gmail.com').strip()
+smtp_port = int(os.environ.get('EMAIL_PORT', '587'))
+smtp_username = os.environ.get('EMAIL_HOST_USER', 'smartops10101@gmail.com').strip()
+smtp_password = os.environ.get('EMAIL_HOST_PASSWORD', '')
+smtp_use_tls = os.environ.get('EMAIL_USE_TLS', 'true').lower() in {'1', 'true', 'yes'}
+smtp_use_ssl = os.environ.get('EMAIL_USE_SSL', 'false').lower() in {'1', 'true', 'yes'}
+MAILERS = {
+    'default': {
+        'BACKEND': 'django.core.mail.backends.smtp.EmailBackend',
+        'OPTIONS': {
+            'host': smtp_host,
+            'port': smtp_port,
+            'username': smtp_username,
+            'password': smtp_password,
+            'use_tls': smtp_use_tls,
+            'use_ssl': smtp_use_ssl,
+        },
+    },
+}
+DEFAULT_FROM_EMAIL = os.environ.get(
+    'DEFAULT_FROM_EMAIL',
+    smtp_username or 'siem@localhost',
+)
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-_mi7=+ol+40ur%%xv(s*pbz50r%9%4yl_%@ktnhtt11*8761$d'
+# Set DJANGO_SECRET_KEY to use a stable key outside local development.
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY') or os.urandom(50).hex()
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
@@ -31,6 +62,9 @@ ALLOWED_HOSTS = ['localhost', '127.0.0.1']
 
 LOGIN_REDIRECT_URL = 'home'
 LOGIN_URL = 'login'
+SESSION_COOKIE_AGE = 1800
+SESSION_SAVE_EVERY_REQUEST = True
+SESSION_IDLE_TIMEOUT_SECONDS = 1800
 
 
 # Application definition
@@ -45,12 +79,23 @@ INSTALLED_APPS = [
     'badlogindetector.apps.BadLoginDetectorConfig',
 ]
 
+LOGIN_BRUTE_FORCE_WINDOW_SECONDS = 300
+LOGIN_BRUTE_FORCE_MIN_ATTEMPTS = 10
+LOGIN_BRUTE_FORCE_FAILURE_PERCENT = 80
+TELEMETRY_INGEST_TOKEN = os.environ.get('TELEMETRY_INGEST_TOKEN', '')
+REMOTE_BRUTE_FORCE_WINDOW_SECONDS = 300
+REMOTE_BRUTE_FORCE_MIN_ATTEMPTS = 10
+REMOTE_BRUTE_FORCE_FAILURE_PERCENT = 80
+TELEMETRY_GRAPH_HOURS = 24
+ANALYST_EMAIL = os.environ.get('ANALYST_EMAIL', 'smartops10101@gmail.com').strip()
+
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'badlogindetector.middleware.IdleLogoutMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
@@ -124,6 +169,7 @@ STATIC_URL = '/static/'
 
 STATICFILES_DIRS = [
     BASE_DIR / 'badlogindetector' / 'static',
+    BASE_DIR / 'CSS_dashboard',
 ]
 
 MEDIA_URL = '/media/'

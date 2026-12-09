@@ -1,0 +1,83 @@
+{% extends 'theapphtmls/base.html' %}
+
+{% block title %}Server Setup | Lightweight SIEM{% endblock %}
+{% block body_id %}serverConfigurationPage{% endblock %}
+
+{% block content %}
+    <section class="col-12 dashboard-heading">
+        <p class="eyebrow">Deployment helper</p>
+        <h1>Server and database setup</h1>
+        <p class="muted">
+            Plan an address and get steps to test it. This page does not change the running server,
+            database settings, or make network connections. The active database is {{ active_database }}.
+        </p>
+    </section>
+    <section class="col-12 telemetry-panel telemetry-panel-wide" aria-labelledby="connection-planner-heading">
+        <div class="bg-white tm-block h-100">
+            <h2 id="connection-planner-heading">Connection planner</h2>
+            <form method="post" action="{% url 'server_configuration' %}" class="connection-planner">
+                {% csrf_token %}
+                <div class="connection-planner-grid">
+                    <div class="form-field">
+                        <label for="{{ connection_plan_form.server_ip.id_for_label }}">{{ connection_plan_form.server_ip.label }}</label>
+                        {{ connection_plan_form.server_ip }}
+                        <p class="muted">{{ connection_plan_form.server_ip.help_text }}</p>
+                        {{ connection_plan_form.server_ip.errors }}
+                    </div>
+                    <div class="form-field">
+                        <label for="{{ connection_plan_form.web_port.id_for_label }}">{{ connection_plan_form.web_port.label }}</label>
+                        {{ connection_plan_form.web_port }}
+                        <p class="muted">{{ connection_plan_form.web_port.help_text }}</p>
+                        {{ connection_plan_form.web_port.errors }}
+                    </div>
+                </div>
+                <fieldset class="connection-planner-fieldset">
+                    <legend>{{ connection_plan_form.server_mode.label }}</legend>
+                    <div class="connection-plan-options">
+                        {% for option in connection_plan_form.server_mode %}
+                            <label>{{ option.tag }} <span>{{ option.choice_label }}</span></label>
+                        {% endfor %}
+                    </div>
+                    {{ connection_plan_form.server_mode.errors }}
+                </fieldset>
+                <fieldset class="connection-planner-fieldset">
+                    <legend>{{ connection_plan_form.database_type.label }}</legend>
+                    <div class="connection-plan-options">
+                        {% for option in connection_plan_form.database_type %}
+                            <label>{{ option.tag }} <span>{{ option.choice_label }}</span></label>
+                        {% endfor %}
+                    </div>
+                    {{ connection_plan_form.database_type.errors }}
+                </fieldset>
+                <p class="connection-planner-note">
+                    PostgreSQL uses the server IP entered above as its database host; there is no separate database-host field.
+                    PostgreSQL's database port is separate from the web port (5432 by default). SQLite has no network database host.
+                </p>
+                <button class="btn btn-primary" type="submit">Show connection test steps</button>
+            </form>
+            {% if connection_plan %}
+                <div class="connection-plan-result" role="status" aria-labelledby="connection-plan-result-heading">
+                    <h2 id="connection-plan-result-heading">Recommended test procedure</h2>
+                    <p><strong>Web endpoint:</strong> <code>{{ connection_plan.endpoint }}</code></p>
+                    <p><strong>Start command:</strong> <code>{{ connection_plan.server_command }}</code></p>
+                    <p>{{ connection_plan.mode_note }}</p>
+                    <ol>
+                        <li>On the server, make sure Django allows this host in <code>ALLOWED_HOSTS</code> and the selected web port is allowed through its firewall.</li>
+                        <li>{{ connection_plan.tcp_test_instruction }} Run <code>{{ connection_plan.tcp_test_command }}</code>. A successful TCP test only proves that the port is reachable.</li>
+                        {% if connection_plan.browser_test %}
+                            <li>On the same computer, open <code>{{ connection_plan.browser_test }}</code> to confirm the development login page responds. Use the server's LAN IP (not <code>127.0.0.1</code>) from a second computer.</li>
+                        {% else %}
+                            <li>For WSGI deployment, test the configured HTTPS site and its <code>/login/</code> page after the TLS proxy and host settings are configured.</li>
+                        {% endif %}
+                        <li>{{ connection_plan.database_note }}</li>
+                        {% if connection_plan.database_type == 'postgresql' %}
+                            <li>From the Django server, test PostgreSQL separately with <code>{{ connection_plan.database_test_command }}</code>. Restrict database access to the application host and configure credentials before running migrations.</li>
+                        {% else %}
+                            <li>Apply the local SQLite schema with <code>{{ connection_plan.database_test_command }}</code>, then sign in. This does not share SQLite records with other computers.</li>
+                        {% endif %}
+                    </ol>
+                </div>
+            {% endif %}
+        </div>
+    </section>
+{% endblock %}

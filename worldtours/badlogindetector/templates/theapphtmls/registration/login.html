@@ -1,18 +1,24 @@
-{% load static %}
-{% csrf_token %}
+{% extends 'theapphtmls/base.html' %}
 
-<!DOCTYPE html>
-<html lang="en"> 
-    
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Lightweight SIEM - Login Page</title>
-    <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+{% block title %}Login | Lightweight SIEM{% endblock %}
+{% block body_id %}loginPage{% endblock %}
 
-<h1>Login</h1>
-<form method="post">
-    {% csrf_token %}
-    {{ form.as_p }}
-    <button type="submit">Login</button>
-</form>
+{% block content %}
+    <section class="col-12 col-md-8 col-lg-5 offset-md-2 offset-lg-3 dashboard-panel">
+        <div class="bg-white tm-block h-100">
+            <p class="eyebrow">Secure access</p>
+            <h1>Login</h1>
+            {% if request.GET.idle %}
+                <div class="alert alert-info" role="status">You were logged out after 30 minutes without activity. Please sign in again.</div>
+            {% endif %}
+            {% if form.errors %}
+                <div class="alert alert-danger" role="alert">Your username or password was not accepted.</div>
+            {% endif %}
+            <form class="login-form" method="post">
+                {% csrf_token %}
+                {{ form.as_p }}
+                <button class="button button-primary" type="submit">Login</button>
+            </form>
+        </div>
+    </section>
+{% endblock %}

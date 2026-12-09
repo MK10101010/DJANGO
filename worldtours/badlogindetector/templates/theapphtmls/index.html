@@ -1,110 +1,39 @@
+{% extends 'theapphtmls/base.html' %}
 {% load static %}
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Asiatours Agency</title>
-    <link rel="stylesheet" href="{% static 'styles/styles.css' %}">
 
-</head>
-<body>
-    <h1>Welcome to your Lightweight SIEM/SOAR Solution</h1>
-    <p>This platform makes it easy for users to see/stop an attack
-        and mitigate security threats.</p>
-    <a class="button button-primary" href="/login/">Continue to login</a>
+{% block title %}Welcome | Lightweight SIEM{% endblock %}
+{% block body_id %}welcomePage{% endblock %}
 
-    <script src="{% static 'js/scripts.js' %}"></script>
-    <img src="{% static 'images/logo.jpg' %}" alt="Asiatours Logo">
-</body>
-</html>
-
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MITRE ATT&CK Threat Feed</title>
-    <link href="https://jsdelivr.net" rel="stylesheet">
-    <link href="https://jsdelivr.net" rel="stylesheet">
-</head>
-<body class="bg-light">
-
-    <div class="container my-5">
-        <h1 class="mb-4 text-center text-primary">MITRE ATT&CK Threat Feed Agent</h1>
-
-        <div class="card shadow-sm">
-            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
-                <h5 class="mb-0">Enterprise Techniques</h5>
-                <span class="badge bg-primary">{{ feed|length }} Techniques Loaded</span>
+{% block content %}
+    <section class="col-12 dashboard-heading">
+        <p class="eyebrow">Security operations</p>
+        <h1>Welcome to your Lightweight SIEM/SOAR solution</h1>
+        <p>This platform makes it easier to review security events, understand threats, and coordinate incident response.</p>
+        {% if not user.is_authenticated %}
+            <div class="button-row">
+                <a class="button button-primary" href="{% url 'login' %}">Continue to login</a>
             </div>
-            <div class="card-body p-0">
-                <div class="table-responsive" style="max-height: 70vh; overflow-y: auto;">
-                    <table class="table table-hover table-striped mb-0">
-                        <thead class="table-light sticky-top">
-                            <tr>
-                                <th style="width: 10%;">ID</th>
-                                <th style="width: 25%;">Technique Name</th>
-                                <th style="width: 20%;">Tactic / Phase</th>
-                                <th style="width: 45%;">Description Summary</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for item in feed %}
-                            <tr>
-                                <td><span class="badge bg-secondary">{{ item.id }}</span></td>
-                                <td><strong>{{ item.name }}</strong></td>
-                                <td><span class="text-capitalize text-muted">{{ item.tactics }}</span></td>
-                                <td><small>{{ item.description }}</small></td>
-                            </tr>
-                            {% empty %}
-                            <tr>
-                                <td colspan="4" class="text-center py-4">No data available. Check your internet connection.</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
+        {% endif %}
+        <img class="dashboard-logo" src="{% static 'images/logo.jpg' %}" alt="Lightweight SIEM logo">
+    </section>
 
-    <div class="container my-5">
-        <h1 class="mb-4 text-center text-primary">FEATURED TECHNIQUES</h1>
-
-        <div class="card shadow-sm">
-            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
-                <h5 class="mb-0">Recent Attacks</h5>
-                <span class="badge bg-primary">{{ feed|length }} Techniques Loaded</span>
+    {% if user.is_authenticated %}
+        <section class="col-12 dashboard-panel" aria-labelledby="activity-heading">
+            <div class="bg-white tm-block h-100">
+                <p class="eyebrow">Since your last visit</p>
+                <h2 id="activity-heading">New security activity</h2>
+                {% if new_activity_count %}
+                    <p>{{ new_activity_count }} change(s) since your last visit.</p>
+                    <ul class="activity-list">
+                        {% for activity in new_activity %}
+                            <li>{{ activity.occurred_at|date:"Y-m-d H:i:s T" }} — {{ activity.summary }}</li>
+                        {% endfor %}
+                    </ul>
+                    <a class="button button-primary" href="{% url 'escalate_incident' %}">Review and escalate</a>
+                {% else %}
+                    <p class="empty-state">No new security activity since your last visit.</p>
+                {% endif %}
             </div>
-            <div class="card-body p-0">
-                <div class="table-responsive" style="max-height: 70vh; overflow-y: auto;">
-                    <table class="table table-hover table-striped mb-0">
-                        <table class="table table-hover table-striped mb-0">
-                        <thead class="table-light sticky-top">
-                            <tr>
-                                <th style="width: 10%;">ID</th>
-                                <th style="width: 25%;">Technique Name</th>
-                                <th style="width: 20%;">Tactic / Phase</th>
-                                <th style="width: 45%;">Description Summary</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for technique in featured_techniques %}
-                            <tr>
-                                <td><span class="badge bg-secondary">{{ technique.id }}</span></td>
-                                <td><strong>{{ technique.name }}</strong></td>
-                                <td><span class="text-capitalize text-muted">{{ technique.tactics }}</span></td>
-                                <td><small>{{ technique.description }}</small></td>
-                            </tr>
-                            {% empty %}
-                            <tr>
-                                <td colspan="4" class="text-center py-4">ATT&CK training data has not been imported yet. Check up the data import process.</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-
-                </div>
-            </div>
-        </div>
-    </div>
-
-</body>
-</html>
+        </section>
+    {% endif %}
+{% endblock %}

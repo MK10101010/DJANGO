@@ -58,6 +58,7 @@ def _parse_event(event_xml):
     return {
         "machine": (computer_element.text or "unknown")[:64],
         "record_id": record_id,
+        "event_id": str(event_id),
         "event_time": event_time,
         "pid": int(process_id),
         "threat_description": image[-10:],
@@ -105,6 +106,7 @@ def import_recent_sysmon_events():
                     defaults={
                         "threat_description": event["threat_description"],
                         "pid": event["pid"],
+                        "event_id": event["event_id"],
                         "event_time": event["event_time"],
                     },
                 )

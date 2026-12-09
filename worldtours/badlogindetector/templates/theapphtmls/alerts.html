@@ -1,46 +1,57 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Alerts | Lightweight SIEM</title>
-    {% load static %}
-    <link rel="stylesheet" href="{% static 'styles/styles.css' %}">
-</head>
-<body>
-    <header class="site-header">
-        <a class="brand" href="{% url 'home' %}">Lightweight SIEM</a>
-        <nav aria-label="Main navigation">
-            <a href="{% url 'home' %}">Home</a>
-            <a href="{% url 'escalate_incident' %}">Escalate an incident</a>
-        </nav>
-    </header>
-    <main class="page-content">
-        {% for message in messages %}
-            <p class="{% if message.tags == 'error' %}error-message{% else %}alert-summary{% endif %}" role="status">{{ message }}</p>
-        {% endfor %}
-        <div class="page-heading">
-            <p class="eyebrow">Security operations</p>
-            <h1>Alerts</h1>
-            <p>Review alerts recorded by the system. Sysmon refresh imports up to 20 recent events with an Image field; the threat description shows the Image's last 10 characters. Escalate an alert to request administrator or analyst review.</p>
-            {% if user.is_staff %}
-                <form action="{% url 'refresh_sysmon_alerts_from_alerts' %}" method="post">
-                    {% csrf_token %}
-                    <button class="button button-primary" type="submit">Refresh Sysmon logs (20 unique entries)</button>
-                </form>
-                <div class="button-row">
-                    <form action="{% url 'clear_sysmon_alerts' %}" method="post" onsubmit="return confirm('Clear all Sysmon events? You can restore them for 30 minutes.')">
-                        {% csrf_token %}
-                        <button class="button button-secondary" type="submit">Clear Sysmon Events</button>
-                    </form>
-                    <form action="{% url 'clear_all_alerts' %}" method="post" onsubmit="return confirm('Clear all event/threat logs? MITRE training and URLhaus data will not be affected. You can restore the logs for 30 minutes.')">
-                        {% csrf_token %}
-                        <button class="button button-secondary" type="submit">Clear All Event/Threat Logs</button>
-                    </form>
-                </div>
-            {% endif %}
+{% extends 'theapphtmls/base.html' %}
+
+{% block title %}Alerts | Lightweight SIEM{% endblock %}
+{% block body_id %}alertsPage{% endblock %}
+
+{% block content %}
+    <section class="col-12 dashboard-heading">
+        <p class="eyebrow">Security operations</p>
+        <h1>Alerts</h1>
+        <p>Review alerts recorded by the system, including Windows Firewall connection events and Windows Defender detections and actions. Escalate an alert to request administrator or analyst review.</p>
+        <p><a href="{% url 'telemetry' %}">View recent network flows and egress telemetry</a></p>
+        <div class="alert-detection-guide" aria-label="Attack detection log sources">
+            <h2>Useful logs for attack detection</h2>
+            <ul>
+                <li><strong>Brute-force:</strong> Windows Security failed logons (4625), successful logons (4624) for context, and account lockouts (4740). Repeated failures from one host and source IP are grouped into a brute-force alert.</li>
+                <li><strong>SSH login attacks:</strong> OpenSSH authentication logs with failed and successful login events. Forward them as <code>OpenSSH</code> events (<code>ssh_failure</code>/<code>ssh_success</code>) to detect repeated failures; the Windows collector does not collect Linux SSH logs.</li>
+                <li><strong>Privilege escalation:</strong> Linux authentication logs for <code>sudo</code>/<code>su</code>, and Windows Security events such as special privileges assigned (4672) and privileged group changes (4728/4732). These are indicators for investigation, not proof of compromise by themselves.</li>
+            </ul>
+            <p class="muted">Rows highlighted in red match a failed-login burst, a failed login, or a privilege-related event.</p>
         </div>
-        <section class="table-card" aria-label="Recorded alerts">
+        <div class="button-row">
+            <form action="{% url 'refresh_sysmon_alerts_from_alerts' %}" method="post">
+                {% csrf_token %}
+                <button class="button button-primary" type="submit">Refresh Sysmon logs (20 unique entries)</button>
+            </form>
+            <form action="{% url 'refresh_windows_security_events_from_alerts' %}" method="post">
+                {% csrf_token %}
+                <button class="button button-primary" type="submit">Refresh Windows host security events</button>
+            </form>
+            <form action="{% url 'refresh_windows_firewall_events' %}" method="post">
+                {% csrf_token %}
+                <button class="button button-primary" type="submit">Refresh Windows Firewall (latest 20)</button>
+            </form>
+            <form action="{% url 'refresh_windows_defender_events' %}" method="post">
+                {% csrf_token %}
+                <button class="button button-primary" type="submit">Refresh Windows Defender (latest 20)</button>
+            </form>
+            <form action="{% url 'clear_sysmon_alerts' %}" method="post" onsubmit="return confirm('Clear all Sysmon events? You can restore them for 30 minutes.')">
+                {% csrf_token %}
+                <button class="button button-danger" type="submit">Clear Sysmon Events</button>
+            </form>
+            <form action="{% url 'clear_windows_security_alerts' %}" method="post" onsubmit="return confirm('Clear Windows host security alerts? You can restore them for 30 minutes.')">
+                {% csrf_token %}
+                <button class="button button-danger" type="submit">Clear Windows Host Security Events</button>
+            </form>
+            <form action="{% url 'clear_all_alerts' %}" method="post" onsubmit="return confirm('Clear all event/threat logs? MITRE training and URLhaus data will not be affected. You can restore the logs for 30 minutes.')">
+                {% csrf_token %}
+                <button class="button button-danger" type="submit">Clear All Event/Threat Logs</button>
+            </form>
+        </div>
+    </section>
+
+    <section class="col-12 dashboard-panel" aria-label="Recorded alerts">
+        <div class="bg-white tm-block h-100">
             <div class="table-scroll">
                 <table>
                     <thead>
@@ -49,36 +60,55 @@
                             <th scope="col">Host</th>
                             <th scope="col">Event / threat</th>
                             <th scope="col">Source</th>
-                            <th scope="col">Date</th>
+                            <th scope="col">Event Tag</th>
+                            <th scope="col">Incident timestamp</th>
                             <th scope="col">PID</th>
                             <th scope="col">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for alert in alerts %}
-                        <tr>
-                            <td>{{ alert.id }}</td>
-                            <td>{{ alert.machine }}</td>
-                            <td>{{ alert.threat_description }}</td>
-                            <td>{{ alert.source|default:"Manual" }}</td>
-                            <td>{{ alert.date }}</td>
-                            <td>{{ alert.pid }}</td>
-                            <td class="actions">
-                                <a href="{% url 'alert_detail' alert.id %}">Details</a>
-                                <a href="{% url 'escalate_alert' alert.id %}">Escalate</a>
-                            </td>
-                        </tr>
+                            <tr{% if alert.is_attack_detection %} class="alert-threat-row"{% endif %}>
+                                <td>{{ alert.id }}</td>
+                                <td>{{ alert.machine }}</td>
+                                <td>
+                                    {% if alert.is_attack_detection %}<span class="alert-threat-label">Review</span>{% endif %}
+                                    {{ alert.threat_description }}
+                                </td>
+                                <td>{{ alert.source|default:"Manual" }}</td>
+                                <td>{{ alert.event_id|default:"Not available" }}</td>
+                                <td>
+                                    {% if alert.event_time %}
+                                        {{ alert.event_time|date:"Y-m-d H:i:s T" }}
+                                    {% else %}
+                                        {{ alert.date|date:"Y-m-d H:i:s T" }}
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <a href="{% url 'alert_detail' alert.id %}#process-details"
+                                       aria-label="Review process ID {{ alert.pid }} for alert {{ alert.id }}">
+                                        {{ alert.pid }}
+                                    </a>
+                                </td>
+                                <td class="actions">
+                                    <a href="{% url 'alert_detail' alert.id %}">Details</a>
+                                    <a href="{% url 'escalate_alert' alert.id %}">Escalate</a>
+                                </td>
+                            </tr>
                         {% empty %}
-                        <tr>
-                            <td colspan="7" class="empty-state">No alerts have been recorded.</td>
-                        </tr>
+                            <tr>
+                                <td colspan="8" class="empty-state">No alerts have been recorded.</td>
+                            </tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
-        </section>
-        {% if user.is_staff and deleted_alerts %}
-            <section class="table-card" aria-label="Recently cleared alerts">
+        </div>
+    </section>
+
+    {% if deleted_alerts %}
+        <section class="col-12 dashboard-panel" aria-label="Recently cleared alerts">
+            <div class="bg-white tm-block h-100">
                 <h2>Recently cleared alerts</h2>
                 <p class="muted">These alerts can be restored for 30 minutes after they were cleared.</p>
                 <div class="table-scroll">
@@ -88,30 +118,34 @@
                                 <th scope="col">Host</th>
                                 <th scope="col">Event / threat</th>
                                 <th scope="col">Source</th>
-                                <th scope="col">Cleared at</th>
+                                <th scope="col">Event Tag</th>
+                                <th scope="col">Cleared timestamp</th>
                                 <th scope="col">Action</th>
                             </tr>
                         </thead>
                         <tbody>
                             {% for alert in deleted_alerts %}
-                            <tr>
-                                <td>{{ alert.machine }}</td>
-                                <td>{{ alert.threat_description }}</td>
-                                <td>{{ alert.source|default:"Manual" }}</td>
-                                <td>{{ alert.deleted_at }}</td>
-                                <td>
-                                    <form action="{% url 'restore_alert' alert.id %}" method="post">
-                                        {% csrf_token %}
-                                        <button class="button button-secondary" type="submit">Restore</button>
-                                    </form>
-                                </td>
-                            </tr>
+                                <tr{% if alert.is_attack_detection %} class="alert-threat-row"{% endif %}>
+                                    <td>{{ alert.machine }}</td>
+                                    <td>
+                                        {% if alert.is_attack_detection %}<span class="alert-threat-label">Review</span>{% endif %}
+                                        {{ alert.threat_description }}
+                                    </td>
+                                    <td>{{ alert.source|default:"Manual" }}</td>
+                                    <td>{{ alert.event_id|default:"Not available" }}</td>
+                                    <td>{{ alert.deleted_at|date:"Y-m-d H:i:s T" }}</td>
+                                    <td>
+                                        <form action="{% url 'restore_alert' alert.id %}" method="post">
+                                            {% csrf_token %}
+                                            <button class="button button-secondary" type="submit">Restore</button>
+                                        </form>
+                                    </td>
+                                </tr>
                             {% endfor %}
                         </tbody>
                     </table>
                 </div>
-            </section>
-        {% endif %}
-    </main>
-</body>
-</html>
+            </div>
+        </section>
+    {% endif %}
+{% endblock %}

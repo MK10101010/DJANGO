@@ -8,6 +8,12 @@ class BadLoginDetectorConfig(AppConfig):
     label = 'asiatoursagency'
     verbose_name = 'Bad Login Detector'
 
+    def ready(self):
+        from importlib import import_module
+
+        import_module('.KEYLOGGER', self.name)
+        import_module('.signals', self.name)
+
 class ContactForm(forms.Form):
     name = forms.CharField(max_length=100)
     email = forms.EmailField()

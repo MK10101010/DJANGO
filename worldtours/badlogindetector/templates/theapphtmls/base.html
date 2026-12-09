@@ -1,0 +1,65 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Lightweight SIEM{% endblock %}</title>
+    <!-- Reuse Telemetry's Bootstrap dashboard assets so every page shares the same theme. -->
+    <link rel="stylesheet" href="{% static 'css/bootstrap.min.css' %}">
+    <link rel="stylesheet" href="{% static 'css/fontawesome.min.css' %}">
+    <link rel="stylesheet" href="{% static 'css/tooplate.css' %}">
+    <link rel="stylesheet" href="{% static 'styles/styles.css' %}">
+</head>
+<body class="dashboard-page" id="{% block body_id %}applicationPage{% endblock %}">
+    <div id="home">
+        <div class="container">
+            <!-- Shared dashboard navigation replaces each page's one-off header styling. -->
+            <header class="row">
+                <div class="col-12">
+                    <nav class="navbar navbar-expand-xl navbar-light bg-light dashboard-navbar" aria-label="Main navigation">
+                        <a class="navbar-brand" href="{% if user.is_authenticated %}{% url 'home' %}{% else %}{% url 'index' %}{% endif %}">
+                            <i class="fas fa-shield-alt tm-site-icon dashboard-brand-icon" aria-hidden="true"></i>
+                            <span class="tm-site-title mb-0">Lightweight SIEM</span>
+                        </a>
+                        <div class="dashboard-nav-links">
+                            {% if user.is_authenticated %}
+                                <a class="nav-link{% if request.resolver_match.url_name == 'home' %} active{% endif %}" href="{% url 'home' %}"{% if request.resolver_match.url_name == 'home' %} aria-current="page"{% endif %}>Dashboard</a>
+                                <a class="nav-link{% if request.resolver_match.url_name == 'alerts' %} active{% endif %}" href="{% url 'alerts' %}"{% if request.resolver_match.url_name == 'alerts' %} aria-current="page"{% endif %}>Alerts</a>
+                                <a class="nav-link{% if request.resolver_match.url_name == 'telemetry' %} active{% endif %}" href="{% url 'telemetry' %}"{% if request.resolver_match.url_name == 'telemetry' %} aria-current="page"{% endif %}>Telemetry</a>
+                                <a class="nav-link{% if request.resolver_match.url_name == 'server_configuration' %} active{% endif %}" href="{% url 'server_configuration' %}"{% if request.resolver_match.url_name == 'server_configuration' %} aria-current="page"{% endif %}>Server setup</a>
+                                <a class="nav-link{% if request.resolver_match.url_name == 'escalate_incident' or request.resolver_match.url_name == 'escalate_alert' %} active{% endif %}" href="{% url 'escalate_incident' %}"{% if request.resolver_match.url_name == 'escalate_incident' or request.resolver_match.url_name == 'escalate_alert' %} aria-current="page"{% endif %}>Escalate incident</a>
+                                <form action="{% url 'logout' %}" method="post">
+                                    {% csrf_token %}
+                                    <button class="nav-link dashboard-logout" type="submit">
+                                        <i class="far fa-user tm-logout-icon" aria-hidden="true"></i>
+                                        <span>Logout</span>
+                                    </button>
+                                </form>
+                            {% else %}
+                                <a class="nav-link{% if request.resolver_match.url_name == 'index' %} active{% endif %}" href="{% url 'index' %}"{% if request.resolver_match.url_name == 'index' %} aria-current="page"{% endif %}>Welcome</a>
+                                <a class="nav-link{% if request.resolver_match.url_name == 'login' %} active{% endif %}" href="{% url 'login' %}"{% if request.resolver_match.url_name == 'login' %} aria-current="page"{% endif %}>Login</a>
+                            {% endif %}
+                        </div>
+                    </nav>
+                </div>
+            </header>
+            <main class="row tm-content-row dashboard-content">
+                {% if messages %}
+                    <div class="col-12 message-list" role="status">
+                        {% for message in messages %}
+                            <p class="dashboard-message {{ message.tags }}">{{ message }}</p>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+                {% block content %}{% endblock %}
+            </main>
+        </div>
+    </div>
+    {% block page_data %}{% endblock %}
+    {% block page_scripts %}{% endblock %}
+    {% if user.is_authenticated %}
+        {% include 'theapphtmls/includes/idle_session.html' %}
+    {% endif %}
+</body>
+</html>
